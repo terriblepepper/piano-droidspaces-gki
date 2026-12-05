@@ -18,6 +18,14 @@ git -C common -c http.version=HTTP/1.1 fetch --depth 1 https://android.googlesou
 git -C common checkout --detach -q FETCH_HEAD
 test "$(git -C common rev-parse HEAD)" = "$source_sha"
 
+patch_name=001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch
+curl --fail --silent --show-error --location --retry 3 \
+  "https://raw.githubusercontent.com/ravindu644/Droidspaces-OSS/$droidspaces_sha/Documentation/resources/kernel-patches/GKI/below-kernel-6.12/$patch_name" \
+  -o "$patch_name"
+# ACK added the CONFIG_RV block immediately after the reserved fields.
+git -C common apply -C1 --check "$work/$patch_name"
+git -C common apply -C1 "$work/$patch_name"
+
 git -C clang init -q
 git -C clang remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
 git -C clang -c http.version=HTTP/1.1 fetch --depth 1 --filter=blob:none origin "$clang_sha"
@@ -27,13 +35,6 @@ test "$(git -C clang rev-parse HEAD)" = "$clang_sha"
 export PATH="$work/clang/clang-r510928/bin:$PATH"
 clang --version | tee clang-version.txt
 grep -Fq 'Android (11368308,' clang-version.txt
-
-patch_name=001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch
-curl --fail --silent --show-error --location --retry 3 \
-  "https://raw.githubusercontent.com/ravindu644/Droidspaces-OSS/$droidspaces_sha/Documentation/resources/kernel-patches/GKI/below-kernel-6.12/$patch_name" \
-  -o "$patch_name"
-git -C common apply --check "$work/$patch_name"
-git -C common apply "$work/$patch_name"
 
 git clone --branch v3.3.1 --single-branch https://github.com/tiann/KernelSU.git common/KernelSU
 test "$(git -C common/KernelSU rev-parse HEAD)" = "$ksu_sha"
