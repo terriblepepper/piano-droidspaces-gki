@@ -9,7 +9,7 @@ droidspaces_sha=cdadb9eb5d0f86aacffff60776333e6f6b73a30a
 ksu_sha=0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d
 ak3_sha=41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 ntsync_sha=45fb9bd6ae5ba2942fc1d53e4b6b46ef76992f71
-release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-ntsync-4k
+release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-ntsync-ext-4k
 dist="$project/dist"
 cd "$work"
 mkdir -p common clang out ak3 "$dist"
@@ -63,6 +63,13 @@ required=(
   IP6_NF_NAT IP6_NF_TARGET_MASQUERADE MACVLAN IP_NF_TARGET_REJECT IP6_NF_TARGET_REJECT
   NETFILTER_XT_TARGET_LOG NETFILTER_XT_MATCH_RECENT IP_SET IP_SET_HASH_IP IP_SET_HASH_NET
   NETFILTER_XT_SET TMPFS_POSIX_ACL TMPFS_XATTR NTSYNC KSU
+  BRIDGE_NETFILTER BRIDGE_VLAN_FILTERING IPVLAN CHECKPOINT_RESTORE
+  NF_TABLES NF_TABLES_INET NFT_CT NFT_NAT NFT_MASQ NFT_REDIR NFT_REJECT_INET NFT_COMPAT
+  SQUASHFS SQUASHFS_ZLIB SQUASHFS_LZ4 SQUASHFS_XZ SQUASHFS_ZSTD
+  GUNYAH GUNYAH_PLATFORM_HOOKS GUNYAH_IRQFD GUNYAH_IOEVENTFD VHOST_VSOCK VHOST_NET
+  VIRTIO_NET VIRTIO_MMIO VIRTIO_INPUT VIRTIO_FS
+  TCP_CONG_BBR NET_SCH_FQ NET_SCH_FQ_CODEL NET_SCH_CAKE IOSCHED_BFQ MQ_IOSCHED_KYBER
+  LRU_GEN LRU_GEN_ENABLED TRANSPARENT_HUGEPAGE UCLAMP_TASK CRYPTO_LZ4 CRYPTO_ZSTD LTO_CLANG_THIN
   MODVERSIONS MODULE_SIG_PROTECT TRIM_UNUSED_KSYMS ARM64_4K_PAGES
 )
 for option in "${required[@]}"; do
@@ -117,7 +124,7 @@ assert f'Linux version {sys.argv[1]} '.encode() in image, 'Wrong kernel release'
 assert len(image) < 96 * 1024 * 1024 - 8192, 'Image exceeds piano boot partition'
 PY
 
-zip_name="piano-OS4.0.6.0-Droidspaces7.2.0-KernelSU32680-NTSYNC-AK3.zip"
+zip_name="piano-OS4.0.6.0-Droidspaces7.2.0-KernelSU32680-NTSYNC-EXT-AK3.zip"
 (cd ak3 && zip -qr "$dist/$zip_name" Image anykernel.sh META-INF tools LICENSE && zip -T "$dist/$zip_name")
 cp out/Module.symvers "$dist/"
 cp out/.config "$dist/kernel.config"
