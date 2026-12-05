@@ -62,9 +62,12 @@ common/scripts/config --file out/.config --set-str LOCALVERSION "${release#6.6.1
 # Match the upstream aarch64 KMI whitelist used by the running kernel.
 mapfile -t kmi_lists < <(sed -n '/name = "aarch64_additional_kmi_symbol_lists"/,/visibility =/s/.*"\(android\/abi_gki_aarch64_[a-z0-9_]*\)".*/common\/\1/p' common/BUILD.bazel)
 test "${#kmi_lists[@]}" -gt 20
-awk '/^[[:space:]]+[[:alnum:]_]+[[:space:]]*$/ {print $1}' \
+awk '/^[[:space:]]*[[:alnum:]_]+[[:space:]]*$/ {print $1}' \
   common/android/abi_gki_aarch64 "${kmi_lists[@]}" | LC_ALL=C sort -u > out/abi_symbollist.raw
 grep -qx module_layout out/abi_symbollist.raw
+while read -r symbol _; do
+  grep -Fxq "$symbol" out/abi_symbollist.raw || { echo "Missing KMI allowlist symbol: $symbol" >&2; exit 1; }
+done < "$project/ci/piano-required-exports.tsv"
 
 make_kernel=(make -C common "O=$work/out" ARCH=arm64 LLVM=1 LOCALVERSION=)
 "${make_kernel[@]}" olddefconfig
@@ -78,6 +81,14 @@ grep -qx 'CONFIG_SYSTEM_TRUSTED_KEYS="piano-stock-module-signing.pem"' out/.conf
 grep -Fq -- '-- KernelSU version: 32680' build.log
 test "$(cat out/include/config/kernel.release)" = "$release"
 test -s out/Module.symvers
+awk '
+  NR == FNR { expected[$1] = $2; next }
+  $3 == "vmlinux" && $2 in expected && $1 == expected[$2] { delete expected[$2] }
+  END {
+    for (symbol in expected) print "Missing or incompatible vmlinux export: " symbol > "/dev/stderr"
+    if (length(expected)) exit 1
+  }
+' "$project/ci/piano-required-exports.tsv" out/Module.symvers
 
 curl --fail --silent --show-error --location --retry 3 \
   "https://codeload.github.com/osm0sis/AnyKernel3/tar.gz/$ak3_sha" | tar -xz --strip-components=1 -C ak3
