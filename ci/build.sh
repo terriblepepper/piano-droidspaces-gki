@@ -8,7 +8,7 @@ clang_sha=62dc563017359bca29c4a08f5f27d8ecae763462
 droidspaces_sha=cdadb9eb5d0f86aacffff60776333e6f6b73a30a
 ksu_sha=0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d
 ak3_sha=41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
-ntsync_sha=45fb9bd6ae5ba2942fc1d53e4b6b46ef76992f71
+ntsync_sha=38fec10eb60d687e30c8c6b5420d86e8149f7557
 release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-ntsync-ext-4k
 dist="$project/dist"
 cd "$work"
@@ -27,13 +27,13 @@ curl --fail --silent --show-error --location --retry 3 \
 git -C common apply -C1 --check "$work/$patch_name"
 git -C common apply -C1 "$work/$patch_name"
 
-# Use Xiaomi's NTSYNC backport from the published piano kernel tree.
-ntsync_source="https://raw.githubusercontent.com/MiCode/Xiaomi_Kernel_OpenSource/$ntsync_sha"
+# The built-in driver can use the ACK hrtimer interface directly.
+ntsync_source="https://raw.githubusercontent.com/torvalds/linux/$ntsync_sha"
 for path in drivers/misc/ntsync.c include/uapi/linux/ntsync.h; do
   curl --fail --silent --show-error --location --retry 3 "$ntsync_source/$path" -o "common/$path"
 done
 curl --fail --silent --show-error --location --retry 3 "$ntsync_source/drivers/misc/Kconfig" \
-  | sed -n '/^config NTSYNC$/,/^config /{ /^config NTSYNC$/p; /^config /d; p; }' \
+  | awk '/^config NTSYNC$/ { found=1; print; next } found && /^[^[:space:]]/ { found=0 } found { print }' \
   > common/drivers/misc/ntsync.Kconfig
 grep -qx 'config NTSYNC' common/drivers/misc/ntsync.Kconfig
 sed -i '/^endmenu/i source "drivers/misc/ntsync.Kconfig"' common/drivers/misc/Kconfig
