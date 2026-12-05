@@ -1,0 +1,5 @@
+/.build/
+/.github-tools/
+/dist/
+/*.img
+/running-piano.config.gz
