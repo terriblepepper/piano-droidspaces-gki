@@ -11,19 +11,20 @@ ak3_sha=41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
 release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-4k
 dist="$project/dist"
 cd "$work"
-mkdir common clang out ak3 "$dist" -p
+mkdir -p common clang out ak3 "$dist"
 
 git -C common init -q
 git -C common -c http.version=HTTP/1.1 fetch --depth 1 https://android.googlesource.com/kernel/common "$source_sha"
 git -C common checkout --detach -q FETCH_HEAD
 test "$(git -C common rev-parse HEAD)" = "$source_sha"
 
-curl --fail --silent --show-error --location --retry 3 \
-  "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/$clang_sha/clang-r510928.tar.gz" \
-  -o clang.tar.gz
-tar -xzf clang.tar.gz -C clang
-rm clang.tar.gz
-export PATH="$work/clang/bin:$PATH"
+git -C clang init -q
+git -C clang remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+git -C clang -c http.version=HTTP/1.1 fetch --depth 1 --filter=blob:none origin "$clang_sha"
+git -C clang sparse-checkout set --cone clang-r510928
+git -C clang -c http.version=HTTP/1.1 checkout --detach -q FETCH_HEAD
+test "$(git -C clang rev-parse HEAD)" = "$clang_sha"
+export PATH="$work/clang/clang-r510928/bin:$PATH"
 clang --version | tee clang-version.txt
 grep -Fq 'Android (11368308,' clang-version.txt
 
@@ -42,6 +43,7 @@ printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> common/drivers/Makefile
 sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' common/drivers/Kconfig
 
 cp "$project/ci/piano.config" out/.config
+cp "$project/ci/piano-stock-module-signing.pem" out/
 required=(
   SYSVIPC POSIX_MQUEUE IPC_NS PID_NS DEVTMPFS NETFILTER_XT_MATCH_ADDRTYPE USER_NS
   IP6_NF_NAT IP6_NF_TARGET_MASQUERADE MACVLAN IP_NF_TARGET_REJECT IP6_NF_TARGET_REJECT
@@ -52,8 +54,9 @@ required=(
 for option in "${required[@]}"; do
   common/scripts/config --file out/.config -e "$option"
 done
-common/scripts/config --file out/.config \
-  --set-str LOCALVERSION "${release#6.6.118}" -d LOCALVERSION_AUTO
+# Keep the official system_dlkm modules trusted by the replacement kernel.
+common/scripts/config --file out/.config --set-str LOCALVERSION "${release#6.6.118}" \
+  -d LOCALVERSION_AUTO --set-str SYSTEM_TRUSTED_KEYS piano-stock-module-signing.pem
 
 # Match the upstream aarch64 KMI whitelist used by the running kernel.
 mapfile -t kmi_lists < <(sed -n '/name = "aarch64_additional_kmi_symbol_lists"/,/visibility =/s/.*"\(android\/abi_gki_aarch64_[a-z0-9_]*\)".*/common\/\1/p' common/BUILD.bazel)
@@ -69,6 +72,7 @@ for option in "${required[@]}"; do
 done
 grep -qx '# CONFIG_CFS_BANDWIDTH is not set' out/.config
 grep -qx '# CONFIG_CGROUP_PIDS is not set' out/.config
+grep -qx 'CONFIG_SYSTEM_TRUSTED_KEYS="piano-stock-module-signing.pem"' out/.config
 "${make_kernel[@]}" -j"$(nproc)" Image modules | tee build.log
 grep -Fq -- '-- KernelSU version: 32680' build.log
 test "$(cat out/include/config/kernel.release)" = "$release"
