@@ -8,7 +8,8 @@ clang_sha=62dc563017359bca29c4a08f5f27d8ecae763462
 droidspaces_sha=cdadb9eb5d0f86aacffff60776333e6f6b73a30a
 ksu_sha=0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d
 ak3_sha=41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
-release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-4k
+ntsync_sha=45fb9bd6ae5ba2942fc1d53e4b6b46ef76992f71
+release=6.6.118-android15-8-ga6a16c2570b25-ds720-ksu32680-ntsync-4k
 dist="$project/dist"
 cd "$work"
 mkdir -p common clang out ak3 "$dist"
@@ -25,6 +26,18 @@ curl --fail --silent --show-error --location --retry 3 \
 # ACK added the CONFIG_RV block immediately after the reserved fields.
 git -C common apply -C1 --check "$work/$patch_name"
 git -C common apply -C1 "$work/$patch_name"
+
+# Use Xiaomi's NTSYNC backport from the published piano kernel tree.
+ntsync_source="https://raw.githubusercontent.com/MiCode/Xiaomi_Kernel_OpenSource/$ntsync_sha"
+for path in drivers/misc/ntsync.c include/uapi/linux/ntsync.h; do
+  curl --fail --silent --show-error --location --retry 3 "$ntsync_source/$path" -o "common/$path"
+done
+curl --fail --silent --show-error --location --retry 3 "$ntsync_source/drivers/misc/Kconfig" \
+  | sed -n '/^config NTSYNC$/,/^config /{ /^config NTSYNC$/p; /^config /d; p; }' \
+  > common/drivers/misc/ntsync.Kconfig
+grep -qx 'config NTSYNC' common/drivers/misc/ntsync.Kconfig
+sed -i '/^endmenu/i source "drivers/misc/ntsync.Kconfig"' common/drivers/misc/Kconfig
+printf '\nobj-$(CONFIG_NTSYNC) += ntsync.o\n' >> common/drivers/misc/Makefile
 
 git -C clang init -q
 git -C clang remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
@@ -49,7 +62,7 @@ required=(
   SYSVIPC POSIX_MQUEUE IPC_NS PID_NS DEVTMPFS NETFILTER_XT_MATCH_ADDRTYPE USER_NS
   IP6_NF_NAT IP6_NF_TARGET_MASQUERADE MACVLAN IP_NF_TARGET_REJECT IP6_NF_TARGET_REJECT
   NETFILTER_XT_TARGET_LOG NETFILTER_XT_MATCH_RECENT IP_SET IP_SET_HASH_IP IP_SET_HASH_NET
-  NETFILTER_XT_SET TMPFS_POSIX_ACL TMPFS_XATTR KSU
+  NETFILTER_XT_SET TMPFS_POSIX_ACL TMPFS_XATTR NTSYNC KSU
   MODVERSIONS MODULE_SIG_PROTECT TRIM_UNUSED_KSYMS ARM64_4K_PAGES
 )
 for option in "${required[@]}"; do
@@ -104,7 +117,7 @@ assert f'Linux version {sys.argv[1]} '.encode() in image, 'Wrong kernel release'
 assert len(image) < 96 * 1024 * 1024 - 8192, 'Image exceeds piano boot partition'
 PY
 
-zip_name="piano-OS4.0.6.0-Droidspaces7.2.0-KernelSU32680-AK3.zip"
+zip_name="piano-OS4.0.6.0-Droidspaces7.2.0-KernelSU32680-NTSYNC-AK3.zip"
 (cd ak3 && zip -qr "$dist/$zip_name" Image anykernel.sh META-INF tools LICENSE && zip -T "$dist/$zip_name")
 cp out/Module.symvers "$dist/"
 cp out/.config "$dist/kernel.config"
